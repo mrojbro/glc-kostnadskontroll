@@ -11,6 +11,7 @@ import {
   type CoopFruktDateEkipageSummary,
   type CoopFruktEkipage3ButikSummary,
 } from "@/lib/coopFrukt/aggregates";
+import { CoopFruktEkipageStoresDialog } from "@/components/coop-frukt/CoopFruktEkipageStoresDialog";
 import { CopyableVikt } from "@/components/coop-frukt/CopyableVikt";
 import type { CoopFruktRow } from "@/lib/coopFrukt/types";
 import {
@@ -158,6 +159,10 @@ export function CoopFruktGroupSummary({ rows }: CoopFruktGroupSummaryProps) {
   >({});
   // Local OK toggles for summary rows (visual review aid).
   const [okIds, setOkIds] = useState<Set<string>>(() => new Set());
+  const [storeDetail, setStoreDetail] = useState<{
+    avgangsdatum: string;
+    ekipage: string;
+  } | null>(null);
 
   const toggleOk = useCallback((id: string) => {
     setOkIds((prev) => {
@@ -167,6 +172,32 @@ export function CoopFruktGroupSummary({ rows }: CoopFruktGroupSummaryProps) {
       return next;
     });
   }, []);
+
+  const storeDetailRows = useMemo(() => {
+    if (!storeDetail) return [];
+    const groups = new Map<string, { butiksnamn: string; vikt: number | null }>();
+    for (const row of rows) {
+      const datum = row.avgangsdatum.trim() || "—";
+      const ekipage = row.ekipage.trim() || "—";
+      if (
+        datum !== storeDetail.avgangsdatum ||
+        ekipage !== storeDetail.ekipage
+      ) {
+        continue;
+      }
+      const name = row.butiksnamn.trim() || "—";
+      const existing = groups.get(name);
+      if (!existing) {
+        groups.set(name, { butiksnamn: name, vikt: row.vikt });
+        continue;
+      }
+      if (row.vikt === null) continue;
+      existing.vikt = (existing.vikt ?? 0) + row.vikt;
+    }
+    return Array.from(groups.values()).sort((a, b) =>
+      a.butiksnamn.localeCompare(b.butiksnamn, "sv", { sensitivity: "base" })
+    );
+  }, [rows, storeDetail]);
 
   const ekipageSummaries = useMemo(
     () => buildDateEkipageSummaries(rows),
@@ -301,9 +332,16 @@ export function CoopFruktGroupSummary({ rows }: CoopFruktGroupSummaryProps) {
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
+      <CoopFruktEkipageStoresDialog
+        open={storeDetail !== null}
+        avgangsdatum={storeDetail?.avgangsdatum ?? ""}
+        ekipage={storeDetail?.ekipage ?? ""}
+        stores={storeDetailRows}
+        onClose={() => setStoreDetail(null)}
+      />
       <SummaryCard
         title="Per dag och ekipage"
-        description="Total Vikt och Summa för varje Avgångsdatum och Ekipage. Klicka på en rad för OK."
+        description="Total Vikt och Summa för varje Avgångsdatum och Ekipage. Klicka på ekipage för butiker, eller på raden för OK."
       >
         <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
           <thead className="sticky top-0 z-10 bg-[#eb6e08]">
@@ -389,12 +427,24 @@ export function CoopFruktGroupSummary({ rows }: CoopFruktGroupSummaryProps) {
                     >
                       {item.vecka}
                     </td>
-                    <td
-                      className={`px-3 py-2.5 whitespace-nowrap ${
-                        isOk ? "font-medium text-[#86efac]" : "text-white"
-                      }`}
-                    >
-                      {item.ekipage}
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        title="Visa butiker och vikt"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setStoreDetail({
+                            avgangsdatum: item.avgangsdatum,
+                            ekipage: item.ekipage,
+                          });
+                        }}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        className={`rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb6e08]/50 ${
+                          isOk ? "font-medium text-[#86efac]" : "text-white"
+                        }`}
+                      >
+                        {item.ekipage}
+                      </button>
                     </td>
                     <td className="px-3 py-2.5 text-right text-white">
                       <CopyableVikt
