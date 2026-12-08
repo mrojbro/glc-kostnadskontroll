@@ -97,8 +97,9 @@ export const SECONDARY_PORTALS: PortalItem[] = [
     enabled: true,
   },
   {
-    id: "secondary-spacer",
-    name: "",
-    enabled: false,
+    id: "mr-pris",
+    name: "MR Pris",
+    href: "/mr-pris/",
+    enabled: true,
   },
 ];
