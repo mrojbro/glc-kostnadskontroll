@@ -5,7 +5,10 @@ import { FileSpreadsheet, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ExcelUploaderProps {
-  onFileSelected: (file: File) => void;
+  onFileSelected?: (file: File) => void;
+  /** When set, the picker accepts several files and reports all of them. */
+  onFilesSelected?: (files: File[]) => void;
+  multiple?: boolean;
   disabled?: boolean;
   hint?: ReactNode;
   title?: string;
@@ -20,6 +23,8 @@ const CSV_ACCEPTED = ".csv,text/csv";
 
 export function ExcelUploader({
   onFileSelected,
+  onFilesSelected,
+  multiple = false,
   disabled,
   hint,
   title,
@@ -33,16 +38,20 @@ export function ExcelUploader({
   const handleFiles = useCallback(
     (files: FileList | null) => {
       if (!files || files.length === 0 || disabled) return;
-      const file = files[0];
-      const name = file.name.toLowerCase();
-      const okExcel = name.endsWith(".xlsx") || name.endsWith(".xls");
-      const okCsv = acceptCsv && name.endsWith(".csv");
-      if (!okExcel && !okCsv) {
+      const accepted = Array.from(files).filter((file) => {
+        const name = file.name.toLowerCase();
+        const okExcel = name.endsWith(".xlsx") || name.endsWith(".xls");
+        const okCsv = acceptCsv && name.endsWith(".csv");
+        return okExcel || okCsv;
+      });
+      if (accepted.length === 0) return;
+      if (multiple && onFilesSelected) {
+        onFilesSelected(accepted);
         return;
       }
-      onFileSelected(file);
+      if (onFileSelected) onFileSelected(accepted[0]);
     },
-    [acceptCsv, disabled, onFileSelected]
+    [acceptCsv, disabled, multiple, onFileSelected, onFilesSelected]
   );
 
   return (
@@ -102,7 +111,9 @@ export function ExcelUploader({
       <div className="space-y-2 max-w-md">
         <p className="text-lg font-semibold text-white">
           {isDragging
-            ? "Släpp filen här"
+            ? multiple
+              ? "Släpp filerna här"
+              : "Släpp filen här"
             : (title ?? "Ladda upp Excel-arbetsbok")}
         </p>
         {selectedFileName && (
@@ -123,13 +134,14 @@ export function ExcelUploader({
       </div>
 
       <span className="inline-flex items-center rounded-lg bg-[#eb6e08] px-4 py-2 text-sm font-medium text-white shadow-sm">
-        Välj fil
+        {multiple ? "Välj filer" : "Välj fil"}
       </span>
 
       <input
         ref={inputRef}
         type="file"
         accept={accept}
+        multiple={multiple}
         className="sr-only"
         disabled={disabled}
         onChange={(e) => {

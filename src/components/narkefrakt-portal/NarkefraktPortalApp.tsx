@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import {
   applyNarkefraktPortalInput2ToWorkbook,
   buildT5AndDifferens,
-  parseNarkefraktPortalFile,
+  parseNarkefraktPortalFiles,
   parseNarkefraktPortalInput2File,
 } from "@/lib/narkefraktPortal/parser";
 import type {
@@ -87,12 +87,18 @@ export function NarkefraktPortalApp() {
     };
   }, []);
 
-  const handleFile = useCallback(async (file: File) => {
-    setState({ status: "loading", message: "Läser fakturarader" });
+  const handleFiles = useCallback(async (files: File[]) => {
+    setState({
+      status: "loading",
+      message:
+        files.length === 1
+          ? "Läser fakturarader"
+          : `Läser ${files.length} filer`,
+    });
     setOrdernrCopied(false);
     setInput2Error(null);
 
-    const result = await parseNarkefraktPortalFile(file);
+    const result = await parseNarkefraktPortalFiles(files);
 
     if (!result.success) {
       setState({ status: "error", error: result.error });
@@ -184,8 +190,8 @@ export function NarkefraktPortalApp() {
             Närkefrakt
           </h1>
           <p className="max-w-2xl text-[#b8b8b8]">
-            Ladda upp Excel-filen, kopiera Ordernr (från Märkning), och ladda
-            upp Input 2 för att fylla T5.
+            Ladda upp 1–10 Excel-filer med samma kolumner, kopiera Ordernr
+            (från Märkning), och ladda upp Input 2 för att fylla T5.
           </p>
         </div>
 
@@ -249,7 +255,7 @@ export function NarkefraktPortalApp() {
               onClick={handleReset}
             >
               <Upload className="size-4" aria-hidden />
-              Ladda upp ny fil
+              Ladda upp nya filer
             </Button>
           </div>
         )}
@@ -271,12 +277,13 @@ export function NarkefraktPortalApp() {
 
       {(state.status === "idle" || state.status === "error") && (
         <ExcelUploader
-          title="Ladda upp Excel-fil"
-          onFileSelected={(file) => void handleFile(file)}
+          title="Ladda upp Excel-filer"
+          multiple
+          onFilesSelected={(files) => void handleFiles(files)}
           hint={
             <>
-              Kräver kolumner som{" "}
-              <span className="text-white">Planerad starttid</span>,{" "}
+              Välj eller dra in upp till 10 filer med samma kolumner, till
+              exempel <span className="text-white">Planerad starttid</span>,{" "}
               <span className="text-white">Sedelnummer</span>,{" "}
               <span className="text-white">Märkning</span>,{" "}
               <span className="text-white">Debetradsbenämning</span> och{" "}
@@ -292,7 +299,7 @@ export function NarkefraktPortalApp() {
             className="size-8 animate-spin text-[#eb6e08]"
             aria-hidden
           />
-          <p className="text-white">Bearbetar Excel-fil…</p>
+          <p className="text-white">Bearbetar Excel-filer…</p>
           <p className="text-sm text-[#b8b8b8]">
             {state.message ?? "Läser fakturarader"}
           </p>
@@ -303,7 +310,10 @@ export function NarkefraktPortalApp() {
         <div className="space-y-6">
           <div className="space-y-1">
             <p className="text-sm text-[#b8b8b8]">
-              Fil: <span className="text-white">{state.data.fileName}</span>
+              {state.data.fileName.includes(", ") ? "Filer" : "Fil"}:{" "}
+              <span className="break-words text-white">
+                {state.data.fileName}
+              </span>
             </p>
             <p className="text-sm text-[#b8b8b8]">
               Arbetsblad:{" "}
@@ -346,7 +356,7 @@ export function NarkefraktPortalApp() {
       {state.status === "idle" && (
         <EmptyState
           title="Ingen fil uppladdad"
-          description="Ladda upp en Excel-fil för att visa Närkefrakt-rader och kopiera Ordernr."
+          description="Ladda upp 1–10 Excel-filer för att visa Närkefrakt-rader och kopiera Ordernr."
         />
       )}
     </div>

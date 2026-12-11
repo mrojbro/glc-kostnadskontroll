@@ -28,6 +28,85 @@ import {
  * Line items with Debetradsbenämning Godstransport / Drivmedelstillägg are
  * merged per shipment so Pris + DMT land on one row.
  */
+const NARKEFRAKT_PORTAL_MAX_INPUT1_FILES = 10;
+
+/**
+ * Parse one or more Närkefrakt Input 1 files with the same columns
+ * and combine them into one workbook.
+ */
+export async function parseNarkefraktPortalFiles(
+  files: File[]
+): Promise<NarkefraktPortalParseResult> {
+  if (files.length === 0) {
+    return {
+      success: false,
+      error: {
+        type: "parse_error",
+        message: "Ingen fil vald.",
+      },
+    };
+  }
+
+  if (files.length > NARKEFRAKT_PORTAL_MAX_INPUT1_FILES) {
+    return {
+      success: false,
+      error: {
+        type: "parse_error",
+        message: `Du kan ladda upp högst ${NARKEFRAKT_PORTAL_MAX_INPUT1_FILES} filer åt gången.`,
+        details: [`Valde ${files.length} filer.`],
+      },
+    };
+  }
+
+  const parsed: NarkefraktPortalWorkbook[] = [];
+  for (const file of files) {
+    const result = await parseNarkefraktPortalFile(file);
+    if (!result.success) {
+      return {
+        success: false,
+        error: {
+          ...result.error,
+          message: `${file.name}: ${result.error.message}`,
+        },
+      };
+    }
+    parsed.push(result.data);
+  }
+
+  if (parsed.length === 1) return { success: true, data: parsed[0] };
+
+  let rowId = 0;
+  const rows = sortRows(
+    parsed.flatMap((workbook) =>
+      workbook.rows.map((row) => {
+        rowId += 1;
+        return { ...row, id: `nf-${rowId}` };
+      })
+    )
+  );
+
+  const totalPris = rows.reduce((sum, row) => sum + (row.pris ?? 0), 0);
+  const totalDmt = rows.reduce((sum, row) => sum + (row.dmt ?? 0), 0);
+  const totalSumma = rows.reduce((sum, row) => sum + (row.summa ?? 0), 0);
+  const sheetNames = Array.from(new Set(parsed.map((workbook) => workbook.sheetName)));
+
+  return {
+    success: true,
+    data: {
+      sheetName: sheetNames.join(", "),
+      fileName: parsed.map((workbook) => workbook.fileName).join(", "),
+      rows,
+      rowCount: rows.length,
+      totalPris,
+      totalPrisFormatted: formatSwedishCurrency(totalPris),
+      totalDmt,
+      totalDmtFormatted: formatSwedishCurrency(totalDmt),
+      totalSumma,
+      totalSummaFormatted: formatSwedishCurrency(totalSumma),
+    },
+  };
+}
+
 export async function parseNarkefraktPortalFile(
   file: File
 ): Promise<NarkefraktPortalParseResult> {
